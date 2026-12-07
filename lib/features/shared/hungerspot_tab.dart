@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -16,7 +18,12 @@ class HungerspotTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
-    return profile.body((p) => ContentBox(
+    // Scrolls on short (landscape) screens instead of overflowing.
+    return profile.body((p) => LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+        child: SizedBox(
+        height: math.max(box.maxHeight, 440),
+        child: ContentBox(
           maxWidth: 900,
           child: Column(children: [
             const GreetingHeader(),
@@ -41,6 +48,6 @@ class HungerspotTab extends ConsumerWidget {
               ),
             ),
           ]),
-        ));
+        )))));
   }
 }
