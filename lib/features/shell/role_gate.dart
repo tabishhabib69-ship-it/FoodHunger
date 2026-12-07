@@ -22,6 +22,7 @@ class RoleGate extends ConsumerWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(errText(e)),
             TextButton(onPressed: () => ref.invalidate(profileProvider), child: Text('Retry'.tr)),
+            TextButton(onPressed: () => ref.read(repoProvider).signOut(), child: Text('Logout'.tr)),
           ]),
         ),
       ),
