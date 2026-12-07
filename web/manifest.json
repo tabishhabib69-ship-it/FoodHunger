@@ -1,11 +1,11 @@
 {
-    "name": "smart_food_waste_app",
-    "short_name": "smart_food_waste_app",
+    "name": "RESERVE",
+    "short_name": "RESERVE",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F7941D",
+    "theme_color": "#F7941D",
+    "description": "Share surplus food with people nearby.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

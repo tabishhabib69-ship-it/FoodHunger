@@ -4,6 +4,15 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Flutter hands --dart-define values to Gradle as comma-separated base64 strings,
+// so one MAPS_API_KEY serves both the Dart code and the native Maps SDK.
+val dartDefines: Map<String, String> = (project.findProperty("dart-defines") as String? ?: "")
+    .split(",")
+    .filter { it.isNotBlank() }
+    .map { String(java.util.Base64.getDecoder().decode(it)) }
+    .filter { "=" in it }
+    .associate { it.substringBefore("=") to it.substringAfter("=") }
+
 android {
     namespace = "com.reserve.smart_food_waste_app"
     compileSdk = flutter.compileSdkVersion
@@ -27,6 +36,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["mapsApiKey"] = dartDefines["MAPS_API_KEY"] ?: ""
     }
 
     buildTypes {
