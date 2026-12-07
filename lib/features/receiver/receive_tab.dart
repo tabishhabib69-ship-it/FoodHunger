@@ -4,101 +4,96 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants.dart';
 import '../../core/l10n.dart';
+import '../../core/responsive.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../shared/active_pickups.dart';
+import '../shared/food_card.dart';
 
-/// "Receive" tab: all available food + my active requests.
-class ReceiveTab extends ConsumerWidget {
-  const ReceiveTab({super.key});
-
-  void _resume(BuildContext context, PickupRequest r) {
-    if (r.status == 'pending') {
-      context.push('/waiting/${r.id}');
-    } else if (!r.receiverConfirmed) {
-      context.push('/receiver-spot/${r.id}');
-    } else {
-      context.push('/live-tracking/${r.id}');
-    }
+/// Pending food within [maxKm] of [origin], nearest first.
+List<(FoodPost, double)> nearbyFoods(List<FoodPost> all, ({double lat, double lng}) origin, double maxKm) {
+  final out = <(FoodPost, double)>[];
+  for (final f in all) {
+    if (!f.isAvailable) continue;
+    final d = f.distanceFrom(origin.lat, origin.lng);
+    if (d != null && d <= maxKm && d <= AppConfig.maxPickupKm) out.add((f, d));
   }
+  out.sort((a, b) => a.$2.compareTo(b.$2));
+  return out;
+}
+
+/// Shown when there is neither a saved Hungerspot nor a GPS position.
+class NeedLocation extends ConsumerWidget {
+  const NeedLocation({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(children: [
+        EmptyState('Set your Hungerspot or allow location to see food near you'.tr, icon: Icons.location_off_outlined),
+        Wrap(spacing: 8, alignment: WrapAlignment.center, children: [
+          OutlinedButton(onPressed: () => ref.read(shellTabProvider.notifier).state = 2, child: Text('Set Hungerspot'.tr)),
+          TextButton(onPressed: () => ref.invalidate(originProvider), child: Text('Try my location again'.tr)),
+        ]),
+      ]);
+}
+
+/// "Receive" tab: food within 10 km plus my active requests.
+class ReceiveTab extends ConsumerStatefulWidget {
+  const ReceiveTab({super.key});
+  @override
+  ConsumerState<ReceiveTab> createState() => _ReceiveTabState();
+}
+
+class _ReceiveTabState extends ConsumerState<ReceiveTab> {
+  double _maxKm = AppConfig.maxPickupKm;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final foods = ref.watch(availableFoodsProvider);
-    final myReqs = ref.watch(receiverRequestsProvider).valueOrNull ?? [];
-    final active = myReqs.where((r) => r.isActive).toList();
+  Widget build(BuildContext context) {
+    final foods = ref.watch(allFoodsProvider);
+    final origin = ref.watch(originProvider);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(title: Text(ref.t('Receive')), automaticallyImplyLeading: false),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
-        if (active.isNotEmpty) ...[
-          const SectionTitle('My active requests'),
-          for (final r in active)
-            AppCard(
-              color: AppColors.orange.withOpacity(.1),
-              onTap: () => _resume(context, r),
-              child: Row(children: [
-                const Icon(Icons.local_shipping_outlined, color: AppColors.orange),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(r.mealName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text(r.status == 'pending' ? 'Waiting for donor…' : 'Accepted - tap to track', style: const TextStyle(color: AppColors.textGrey, fontSize: 12)),
-                  ]),
+      body: ContentBox(
+        maxWidth: Responsive.listWidth,
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+          const ActivePickups(isDonor: false),
+          SectionTitle(ref.t('Active Donations')),
+          if (origin.isLoading || foods.isLoading)
+            const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator(color: AppColors.orange)))
+          else if (foods.hasError)
+            Text(errText(foods.error!))
+          else if (origin.valueOrNull == null)
+            const NeedLocation()
+          else ...[
+            Row(children: [
+              Text('Within {d}'.trf({'d': fmtKm(_maxKm)}), style: const TextStyle(fontWeight: FontWeight.w600)),
+              Expanded(
+                child: Slider(
+                  value: _maxKm,
+                  min: 1,
+                  max: AppConfig.maxPickupKm,
+                  divisions: AppConfig.maxPickupKm.round() - 1,
+                  activeColor: AppColors.orange,
+                  label: fmtKm(_maxKm),
+                  onChanged: (v) => setState(() => _maxKm = v),
                 ),
-                const Icon(Icons.chevron_right),
-              ]),
-            ),
-        ],
-        SectionTitle(ref.t('Active Donations')),
-        foods.when(
-          loading: () => const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator(color: AppColors.orange))),
-          error: (e, _) => Text(errText(e)),
-          data: (list) {
-            if (list.isEmpty) return const EmptyState('No food available right now.\nCheck back soon!', icon: Icons.restaurant);
-            return Column(children: [for (final f in list) _FoodCard(f)]);
-          },
-        ),
-      ]),
-    );
-  }
-}
-
-class _FoodCard extends StatelessWidget {
-  const _FoodCard(this.f);
-  final FoodPost f;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      padding: EdgeInsets.zero,
-      onTap: () => context.push('/donation/${f.id}'),
-      child: Row(children: [
-        ClipRRect(
-          borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(16)),
-          child: f.imageUrl != null
-              ? Image.network(f.imageUrl!, width: 100, height: 100, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _ph())
-              : _ph(),
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(f.mealName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-              Text('${f.quantity} packs • ${f.category} • ${f.mealType}', style: const TextStyle(color: AppColors.textGrey, fontSize: 12)),
-              const SizedBox(height: 4),
-              Text('By ${f.donorName}', style: const TextStyle(fontSize: 12)),
-              if ((f.donorAddress ?? '').isNotEmpty)
-                Text(f.donorAddress!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textGrey, fontSize: 11)),
-              Text('Expires ${fmtTime(f.expiryTime)}', style: const TextStyle(color: AppColors.red, fontSize: 11)),
+              ),
             ]),
-          ),
-        ),
-      ]),
+            Builder(builder: (context) {
+              final list = nearbyFoods(foods.valueOrNull ?? const [], origin.valueOrNull!, _maxKm);
+              if (list.isEmpty) {
+                return EmptyState('No food available near you right now.\nCheck back soon!'.tr, icon: Icons.restaurant);
+              }
+              return CardGrid(children: [
+                for (final (f, d) in list)
+                  FoodCard(f, distance: d, showDonor: true, onTap: () => context.push('/donation/${f.id}')),
+              ]);
+            }),
+          ],
+        ]),
+      ),
     );
   }
-
-  Widget _ph() => Container(width: 100, height: 100, color: AppColors.orange.withOpacity(.15), child: const Icon(Icons.restaurant, color: AppColors.orange, size: 36));
 }

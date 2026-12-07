@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants.dart';
+import '../../core/l10n.dart';
 import '../../core/widgets.dart';
 import '../../data/providers.dart';
 import '../admin/admin_home.dart';
@@ -20,7 +21,7 @@ class RoleGate extends ConsumerWidget {
         body: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(errText(e)),
-            TextButton(onPressed: () => ref.invalidate(profileProvider), child: const Text('Retry')),
+            TextButton(onPressed: () => ref.invalidate(profileProvider), child: Text('Retry'.tr)),
           ]),
         ),
       ),
@@ -29,8 +30,8 @@ class RoleGate extends ConsumerWidget {
           return Scaffold(
             body: Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('Profile not found'),
-                TextButton(onPressed: () => ref.read(repoProvider).signOut(), child: const Text('Logout')),
+                Text('Profile not found'.tr),
+                TextButton(onPressed: () => ref.read(repoProvider).signOut(), child: Text('Logout'.tr)),
               ]),
             ),
           );

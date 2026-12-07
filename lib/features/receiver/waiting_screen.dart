@@ -7,8 +7,9 @@ import '../../core/l10n.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../shared/food_card.dart';
 
-/// Receiver waits for the donor (2 minutes) to accept the request.
+/// Receiver waits (2 minutes) for the donor to answer.
 class WaitingScreen extends ConsumerWidget {
   const WaitingScreen({super.key, required this.requestId});
   final String requestId;
@@ -16,69 +17,81 @@ class WaitingScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen<AsyncValue<PickupRequest?>>(requestProvider(requestId), (prev, next) {
-      final r = next.valueOrNull;
-      if (r != null && r.status == 'accepted' && prev?.valueOrNull?.status != 'accepted') {
-        toast(context, '${ref.read(langProvider) == 'ur' ? Strings.of('ur', 'Your request has been accepted!') : 'Your request has been accepted!'} 🎉');
+      if (next.valueOrNull?.isAccepted == true && prev?.valueOrNull?.isAccepted != true) {
+        toast(context, '${'Your request has been accepted!'.tr} 🎉');
         context.pushReplacement('/receiver-spot/$requestId');
       }
     });
 
-    final reqAsync = ref.watch(requestProvider(requestId));
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.go('/home')),
-      ),
-      body: reqAsync.body((r) {
-        if (r == null) return const EmptyState('Request not found');
-        final failed = r.status == 'rejected' || r.status == 'expired' || r.status == 'cancelled' ||
-            (r.isPending && r.expiresAt.isBefore(DateTime.now()));
-
-        if (failed) {
+    final async = ref.watch(requestProvider(requestId));
+    return AppPage(
+      title: ref.t('Your request'),
+      body: async.body((r) {
+        if (r == null) return EmptyState('Request not found'.tr);
+        if (r.isAccepted) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.cancel_outlined, size: 80, color: AppColors.red),
-                const SizedBox(height: 14),
-                Text(r.status == 'rejected' ? 'The donor declined your request' : 'The request expired before the donor answered',
-                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 24),
-                PrimaryButton(label: 'Back to home', onPressed: () => context.go('/home')),
-              ]),
+              child: PrimaryButton(
+                label: 'Your request has been accepted!'.tr,
+                onPressed: () => context.pushReplacement(r.receiverConfirmed ? '/live-tracking/${r.id}' : '/receiver-spot/${r.id}'),
+              ),
             ),
           );
         }
+        final food = ref.watch(foodProvider(r.foodId)).valueOrNull;
+        final failed = r.isClosed || (r.isPending && !r.isLivePending);
 
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.hourglass_bottom, size: 90, color: AppColors.orange),
-              const SizedBox(height: 16),
-              Text(ref.t('Waiting for donor to accept your request'),
-                  textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              const Text('You will be notified automatically.', style: TextStyle(color: AppColors.textGrey)),
-              const SizedBox(height: 24),
-              CountdownRing(
+        return ListView(padding: const EdgeInsets.all(24), children: [
+          if (food != null) Center(child: FoodThumb(food.imageUrl, size: 96)),
+          const SizedBox(height: 8),
+          Text(r.mealName, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 16),
+          if (failed) ...[
+            const Icon(Icons.cancel_outlined, size: 72, color: AppColors.red),
+            const SizedBox(height: 12),
+            Text(
+              switch (r.status) {
+                'rejected' => 'The donor declined your request'.tr,
+                'cancelled' => 'This request was cancelled'.tr,
+                _ => 'The request expired before the donor answered'.tr,
+              },
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+            if ((r.declineReason ?? r.cancelReason ?? '').isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('Reason: {reason}'.trf({'reason': r.declineReason ?? r.cancelReason!}), textAlign: TextAlign.center),
+              ),
+            const SizedBox(height: 24),
+            PrimaryButton(label: 'Back to home'.tr, onPressed: () => context.go('/home')),
+          ] else ...[
+            Text(ref.t('Waiting for donor to accept your request'),
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text('You will be notified automatically.'.tr, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textGrey)),
+            const SizedBox(height: 24),
+            Center(
+              child: CountdownRing(
                 key: ValueKey(r.id),
                 expiresAt: r.expiresAt,
                 totalSeconds: AppConfig.requestTimeoutSeconds,
-                size: 120,
-                onExpire: () => ref.read(repoProvider).closeRequest(r, 'expired'),
+                size: 130,
+                onExpire: () => ref.read(repoProvider).expireRequest(r.id).catchError((_) {}),
               ),
-              const SizedBox(height: 28),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(foregroundColor: AppColors.red),
-                onPressed: () async {
-                  await ref.read(repoProvider).closeRequest(r, 'cancelled');
-                  if (context.mounted) context.go('/home');
-                },
-                child: const Text('Cancel request'),
-              ),
-            ]),
-          ),
-        );
+            ),
+            const SizedBox(height: 28),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(foregroundColor: AppColors.red),
+              onPressed: () async {
+                final ok = await runAction(context, () => ref.read(repoProvider).cancelRequest(r.id));
+                if (ok && context.mounted) context.go('/home');
+              },
+              child: Text('Cancel request'.tr),
+            ),
+          ],
+        ]);
       }),
     );
   }

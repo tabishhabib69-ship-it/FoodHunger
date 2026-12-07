@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'location_service.dart';
 import 'models.dart';
 import 'repo.dart';
 
@@ -17,7 +18,19 @@ final profileProvider = FutureProvider<Profile?>((ref) async {
   ref.watch(authStateProvider);
   final repo = ref.watch(repoProvider);
   if (repo.uid.isEmpty) return null;
-  return repo.fetchProfile(repo.uid);
+  return repo.fetchMyProfile();
+});
+
+/// Where distances are measured from: saved Hungerspot, otherwise current GPS.
+final originProvider = FutureProvider.autoDispose<({double lat, double lng})?>((ref) async {
+  final me = await ref.watch(profileProvider.future);
+  if (me != null && me.hasSpot) return (lat: me.lat!, lng: me.lng!);
+  try {
+    final p = await currentPosition();
+    return (lat: p.latitude, lng: p.longitude);
+  } catch (_) {
+    return null;
+  }
 });
 
 // ----- food -----
@@ -32,11 +45,7 @@ final myFoodsProvider = StreamProvider.autoDispose<List<FoodPost>>((ref) {
   return r.myFoods(r.uid);
 });
 
-final availableFoodsProvider = Provider.autoDispose<AsyncValue<List<FoodPost>>>((ref) {
-  return ref.watch(allFoodsProvider).whenData((l) => l.where((f) => f.isAvailable).toList());
-});
-
-final foodProvider = FutureProvider.autoDispose.family<FoodPost, String>((ref, id) => ref.watch(repoProvider).food(id));
+final foodProvider = StreamProvider.autoDispose.family<FoodPost?, String>((ref, id) => ref.watch(repoProvider).food(id));
 
 // ----- requests -----
 final donorRequestsProvider = StreamProvider.autoDispose<List<PickupRequest>>((ref) {
@@ -54,6 +63,18 @@ final receiverRequestsProvider = StreamProvider.autoDispose<List<PickupRequest>>
 final requestProvider =
     StreamProvider.autoDispose.family<PickupRequest?, String>((ref, id) => ref.watch(repoProvider).request(id));
 
+/// Refetched when the request changes status (the phone appears after accept).
+final contactProvider = FutureProvider.autoDispose.family<Contact?, String>((ref, id) {
+  ref.watch(requestProvider(id).select((r) => r.valueOrNull?.status));
+  return ref.watch(repoProvider).contact(id);
+});
+
+final liveLocationProvider = StreamProvider.autoDispose
+    .family<({double lat, double lng, DateTime at})?, String>((ref, id) => ref.watch(repoProvider).liveLocation(id));
+
+final requestMessagesProvider =
+    StreamProvider.autoDispose.family<List<ChatMessage>, String>((ref, id) => ref.watch(repoProvider).requestMessages(id));
+
 // ----- notifications -----
 final notificationsProvider = StreamProvider.autoDispose<List<AppNotification>>((ref) {
   ref.watch(authStateProvider);
@@ -68,12 +89,14 @@ final unreadCountProvider = Provider.autoDispose<int>((ref) {
 final groupsProvider = StreamProvider.autoDispose<List<GroupM>>((ref) => ref.watch(repoProvider).groups());
 final groupMembersProvider =
     StreamProvider.autoDispose<List<GroupMember>>((ref) => ref.watch(repoProvider).allGroupMembers());
-final groupProvider = FutureProvider.autoDispose.family<GroupM, String>((ref, id) => ref.watch(repoProvider).group(id));
-final messagesProvider =
-    StreamProvider.autoDispose.family<List<ChatMessage>, String>((ref, id) => ref.watch(repoProvider).messages(id));
+final joinRequestsProvider = StreamProvider.autoDispose<List<JoinRequest>>((ref) {
+  ref.watch(authStateProvider);
+  return ref.watch(repoProvider).joinRequests();
+});
+final groupMessagesProvider =
+    StreamProvider.autoDispose.family<List<ChatMessage>, String>((ref, id) => ref.watch(repoProvider).groupMessages(id));
 
 final eventsProvider = StreamProvider.autoDispose<List<EventM>>((ref) => ref.watch(repoProvider).events());
-final eventProvider = FutureProvider.autoDispose.family<EventM, String>((ref, id) => ref.watch(repoProvider).event(id));
 final myEventIdsProvider = StreamProvider.autoDispose<Set<String>>((ref) {
   ref.watch(authStateProvider);
   return ref.watch(repoProvider).myRegisteredEventIds();
@@ -82,6 +105,11 @@ final myEventIdsProvider = StreamProvider.autoDispose<Set<String>>((ref) {
 final postsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) {
   ref.watch(authStateProvider);
   return ref.watch(repoProvider).posts();
+});
+
+final feedbackProvider = FutureProvider.autoDispose<List<FeedbackM>>((ref) {
+  ref.watch(authStateProvider);
+  return ref.watch(repoProvider).myFeedback();
 });
 
 final awarenessProvider =

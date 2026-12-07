@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants.dart';
 import '../../core/l10n.dart';
+import '../../core/responsive.dart';
 import '../shared/greeting_header.dart';
 import 'events_tab.dart';
 import 'explore_tab.dart';
@@ -20,7 +21,9 @@ class _CommunityTabState extends ConsumerState<CommunityTab> {
   @override
   Widget build(BuildContext context) {
     final labels = [ref.t('Explore'), ref.t('Groups'), ref.t('Events')];
-    return Column(children: [
+    return ContentBox(
+      maxWidth: Responsive.listWidth,
+      child: Column(children: [
       const GreetingHeader(),
       Container(
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -51,6 +54,7 @@ class _CommunityTabState extends ConsumerState<CommunityTab> {
         ]),
       ),
       Expanded(child: [const ExploreTab(), const GroupsTab(), const EventsTab()][_sub]),
-    ]);
+    ]),
+    );
   }
 }

@@ -3,124 +3,108 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants.dart';
+import '../../core/geo.dart';
 import '../../core/l10n.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../shared/report.dart';
+import '../shared/tracking_map.dart';
 
 class EventDetailScreen extends ConsumerWidget {
   const EventDetailScreen({super.key, required this.eventId});
   final String eventId;
 
-  Future<void> _delete(BuildContext context, WidgetRef ref) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: const Text('Delete event?'),
-        content: const Text('This will remove the event and all registrations.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Delete', style: TextStyle(color: AppColors.red))),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await ref.read(repoProvider).deleteEvent(eventId);
-      if (context.mounted) {
-        toast(context, 'Event deleted');
-        context.pop();
-      }
-    } catch (e) {
-      if (context.mounted) toast(context, errText(e), error: true);
+  Future<void> _cancel(BuildContext context, WidgetRef ref) async {
+    if (!await confirmDialog(context, 'Cancel this event?'.tr, message: 'Registered people will be told.'.tr) || !context.mounted) {
+      return;
     }
+    await runAction(context, () => ref.read(repoProvider).cancelEvent(eventId), done: 'Event cancelled'.tr);
   }
 
-  Future<void> _report(BuildContext context, WidgetRef ref, String title, String? ownerId) async {
-    await ref.read(repoProvider).report(
-        targetType: 'event', targetId: eventId, ownerId: ownerId, title: title, reason: reportReasons[2]);
-    if (context.mounted) toast(context, 'Reported. Thank you!');
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    if (!await confirmDialog(context, 'Delete event?'.tr, message: 'This will remove the event and all registrations.'.tr) ||
+        !context.mounted) {
+      return;
+    }
+    final ok = await runAction(context, () => ref.read(repoProvider).deleteEvent(eventId), done: 'Event deleted'.tr);
+    if (ok && context.mounted) goBack(context);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ev = ref.watch(eventProvider(eventId));
+    final events = ref.watch(eventsProvider);
     final joined = ref.watch(myEventIdsProvider).valueOrNull ?? <String>{};
     final uid = ref.read(repoProvider).uid;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(ref.t('Events'))),
-      body: ev.body((e) {
+    return AppPage(
+      title: ref.t('Events'),
+      body: events.body((all) {
+        final EventM? e = all.where((e) => e.id == eventId).firstOrNull;
+        if (e == null) return EmptyState('Event not found'.tr);
         final mine = e.creatorId == uid;
         final isJoined = joined.contains(e.id);
         return ListView(padding: const EdgeInsets.all(16), children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: e.imageUrl != null
-                ? Image.network(e.imageUrl!, height: 190, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _ph())
-                : _ph(),
-          ),
+          AspectRatio(aspectRatio: 16 / 9, child: NetImage(e.imageUrl, radius: 16, icon: Icons.event)),
           const SizedBox(height: 14),
           Text(e.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          if (e.cancelled) Align(alignment: AlignmentDirectional.centerStart, child: StatusChip('cancelled', label: 'Cancelled'.tr)),
+          InfoRow(Icons.calendar_today, 'Date'.tr, fmtDateTime(e.eventDate)),
+          InfoRow(Icons.location_on_outlined, 'Venue'.tr, e.location),
+          InfoRow(Icons.person_outline, 'Organized by'.tr, e.organizerName),
+          InfoRow(
+            Icons.people_outline,
+            'Registered'.tr,
+            e.capacity == null ? '${e.registered}' : '{n} of {max} places taken'.trf({'n': e.registered, 'max': e.capacity!}),
+          ),
           const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            _chip(Icons.calendar_today, fmtDate(e.eventDate)),
-            _chip(Icons.access_time, fmtTime(e.eventDate)),
-          ]),
-          const SizedBox(height: 8),
-          _chip(Icons.location_on_outlined, e.location),
+          Text(e.description, style: const TextStyle(height: 1.5)),
           const SizedBox(height: 14),
-          Row(children: [
-            Avatar(name: e.organizerName, radius: 18),
-            const SizedBox(width: 10),
-            Expanded(child: Text('Organized by ${e.organizerName}', style: const TextStyle(fontWeight: FontWeight.w600))),
-          ]),
-          const SizedBox(height: 12),
-          Text(e.description, style: const TextStyle(color: AppColors.textGrey, height: 1.5)),
-          const SizedBox(height: 24),
+          if (isRealPoint(e.lat, e.lng)) SizedBox(height: 200, child: TrackingMap(pickup: (e.lat!, e.lng!))),
+          const SizedBox(height: 20),
           if (mine) ...[
-            PrimaryButton(label: 'View Registrations', color: AppColors.green, onPressed: () => context.push('/event-registrations/${e.id}')),
+            PrimaryButton(
+                label: 'View Registrations'.tr, color: AppColors.green, onPressed: () => context.push('/event-registrations/${e.id}')),
             const SizedBox(height: 10),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(foregroundColor: AppColors.red, minimumSize: const Size.fromHeight(50)),
+            if (!e.cancelled && !e.isExpired) ...[
+              OutlinedButton.icon(
+                  onPressed: () => context.push('/event-edit/${e.id}'), icon: const Icon(Icons.edit_outlined), label: Text('Edit event'.tr)),
+              OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.red),
+                  onPressed: () => _cancel(context, ref),
+                  icon: const Icon(Icons.event_busy),
+                  label: Text('Cancel event'.tr)),
+            ],
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: AppColors.red),
               onPressed: () => _delete(context, ref),
               icon: const Icon(Icons.delete_outline),
-              label: const Text('Delete Event'),
+              label: Text('Delete Event'.tr),
             ),
-          ] else if (e.isExpired)
-            const PrimaryButton(label: 'Event expired', onPressed: null)
+          ] else if (e.cancelled)
+            PrimaryButton(label: 'This event was cancelled'.tr, onPressed: null)
+          else if (e.isExpired)
+            PrimaryButton(label: 'Event expired'.tr, onPressed: null)
           else if (isJoined)
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: AppColors.red, minimumSize: const Size.fromHeight(50)),
-              onPressed: () async {
-                await ref.read(repoProvider).leaveEvent(e.id);
-                if (context.mounted) toast(context, 'You left the event');
-              },
+              onPressed: () => runAction(context, () => ref.read(repoProvider).leaveEvent(e.id), done: 'You left the event'.tr),
               icon: const Icon(Icons.logout),
               label: Text(ref.t('Leave Event')),
             )
+          else if (e.isFull)
+            PrimaryButton(label: 'Event is full'.tr, onPressed: null)
           else
-            PrimaryButton(label: 'Register', onPressed: () => context.push('/event-register/${e.id}')),
+            PrimaryButton(label: 'Register'.tr, onPressed: () => context.push('/event-register/${e.id}')),
           if (!mine)
             TextButton.icon(
-              onPressed: () => _report(context, ref, e.title, e.creatorId),
+              onPressed: () => reportContent(context, ref, type: 'event', id: e.id, ownerId: e.creatorId, title: e.title),
               icon: const Icon(Icons.flag_outlined, color: AppColors.textGrey),
-              label: const Text('Report event', style: TextStyle(color: AppColors.textGrey)),
+              label: Text('Report event'.tr, style: const TextStyle(color: AppColors.textGrey)),
             ),
         ]);
       }),
     );
   }
-
-  Widget _ph() => Container(height: 190, color: AppColors.orange.withOpacity(.15), child: const Center(child: Icon(Icons.event, size: 56, color: AppColors.orange)));
-
-  Widget _chip(IconData i, String t) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.border)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(i, size: 16, color: AppColors.orange),
-          const SizedBox(width: 6),
-          Flexible(child: Text(t, style: const TextStyle(fontSize: 12))),
-        ]),
-      );
 }

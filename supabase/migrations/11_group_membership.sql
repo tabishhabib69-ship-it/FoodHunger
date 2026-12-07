@@ -196,3 +196,18 @@ revoke all on function public.add_group_owner() from public, anon, authenticated
 revoke all on function public.group_system_message() from public, anon, authenticated;
 
 alter publication supabase_realtime add table public.group_join_requests;
+
+-- Group admins may edit the group too (deleting stays with the owner). The owner never changes.
+drop policy if exists groups_update on public.groups;
+create policy groups_update on public.groups for update to authenticated
+  using (creator_id = auth.uid() or public.is_group_manager(id) or public.is_admin())
+  with check (creator_id = auth.uid() or public.is_group_manager(id) or public.is_admin());
+
+create or replace function public.keep_group_creator() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.creator_id is not null then new.creator_id := old.creator_id; end if;
+  return new;
+end $$;
+drop trigger if exists group_keep_creator on public.groups;
+create trigger group_keep_creator before update on public.groups for each row execute function public.keep_group_creator();

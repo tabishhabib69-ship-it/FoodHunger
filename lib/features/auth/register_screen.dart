@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants.dart';
 import '../../core/l10n.dart';
+import '../../core/responsive.dart';
 import '../../core/widgets.dart';
 import '../../data/providers.dart';
 
@@ -41,10 +42,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       );
       if (!mounted) return;
       if (ref.read(supabaseProvider).auth.currentSession == null) {
-        toast(context, 'Account created. Please verify your email, then log in.');
+        toast(context, 'Account created. Please verify your email, then log in.'.tr);
         context.go('/login');
       } else {
-        toast(context, 'Welcome to RESERVE!');
+        toast(context, 'Welcome to RESERVE!'.tr);
         context.go('/home');
       }
     } catch (e) {
@@ -62,55 +63,56 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  String? _req(String? v) => (v == null || v.trim().isEmpty) ? 'Required' : null;
+  String? _req(String? v) => (v == null || v.trim().isEmpty) ? 'Required'.tr : null;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.go('/login'))),
       body: SafeArea(
-        child: SingleChildScrollView(
+        child: ContentBox(child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Form(
             key: _form,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Create account', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+              Text('Create account'.tr, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              const Text('Join RESERVE and help reduce food waste.', style: TextStyle(color: AppColors.textGrey)),
+              Text('Join RESERVE and help reduce food waste.'.tr, style: TextStyle(color: AppColors.textGrey)),
               const SizedBox(height: 22),
-              const Text('I want to', style: TextStyle(fontWeight: FontWeight.w600)),
+              Text('I want to'.tr, style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Row(children: [
-                Expanded(child: _roleBtn('donor', 'Donate food', Icons.volunteer_activism)),
+                Expanded(child: _roleBtn('donor', 'Donate food'.tr, Icons.volunteer_activism)),
                 const SizedBox(width: 10),
-                Expanded(child: _roleBtn('receiver', 'Receive food', Icons.restaurant)),
+                Expanded(child: _roleBtn('receiver', 'Receive food'.tr, Icons.restaurant)),
               ]),
               const SizedBox(height: 16),
-              TextFormField(controller: _name, decoration: const InputDecoration(labelText: 'Full name'), validator: _req),
+              TextFormField(controller: _name, decoration: InputDecoration(labelText: 'Full name'.tr), validator: _req),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(labelText: ref.t('Email')),
-                validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
+                validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email'.tr : null,
               ),
               const SizedBox(height: 12),
-              TextFormField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone number'), validator: _req),
+              TextFormField(controller: _phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'Phone number'.tr), validator: _req),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: _userType,
-                decoration: const InputDecoration(labelText: 'You are a'),
-                items: userTypes.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                initialValue: _userType,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: 'You are a'.tr),
+                items: userTypes.map((e) => DropdownMenuItem(value: e, child: Text(e.tr))).toList(),
                 onChanged: (v) => setState(() => _userType = v ?? _userType),
               ),
               const SizedBox(height: 12),
-              TextFormField(controller: _address, decoration: const InputDecoration(labelText: 'Address'), validator: _req),
+              TextFormField(controller: _address, decoration: InputDecoration(labelText: 'Address'.tr), validator: _req),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _password,
                 obscureText: true,
                 decoration: InputDecoration(labelText: ref.t('Password')),
-                validator: (v) => (v == null || v.length < 6) ? 'Min 6 characters' : null,
+                validator: (v) => (v == null || v.length < 6) ? 'Password must be at least 6 characters'.tr : null,
               ),
               const SizedBox(height: 24),
               PrimaryButton(label: ref.t('Register'), loading: _loading, onPressed: _register),
@@ -118,12 +120,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               Center(
                 child: GestureDetector(
                   onTap: () => context.go('/login'),
-                  child: const Text('Already have an account? Login', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w600)),
+                  child: Text('Already have an account? Login'.tr, style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w600)),
                 ),
               ),
             ]),
           ),
-        ),
+        )),
       ),
     );
   }

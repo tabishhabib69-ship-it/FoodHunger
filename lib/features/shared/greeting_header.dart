@@ -16,14 +16,14 @@ class GreetingHeader extends ConsumerWidget {
     final p = ref.watch(profileProvider).valueOrNull;
     final unread = ref.watch(unreadCountProvider);
     final lang = ref.watch(langProvider);
-    final loc = (p == null || p.locationLabel.isEmpty) ? 'Set your location in Hungerspot' : p.locationLabel;
+    final loc = (p == null || p.locationLabel.isEmpty) ? ref.t('Set your location in Hungerspot') : p.locationLabel;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 8, 8),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${ref.t('Hello')} ${p?.fullName ?? ''},',
+            Text('${ref.t('Hello')} ${p?.fullName ?? ''}',
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
             Row(children: [
@@ -34,6 +34,7 @@ class GreetingHeader extends ConsumerWidget {
           ]),
         ),
         IconButton(
+          tooltip: ref.t('Notifications'),
           onPressed: () => context.push('/notifications'),
           icon: Badge(
             label: Text('$unread'),
@@ -42,17 +43,21 @@ class GreetingHeader extends ConsumerWidget {
           ),
         ),
         PopupMenuButton<String>(
+          tooltip: ref.t('Menu'),
           onSelected: (v) async {
-            if (v == 'lang') {
-              ref.read(langProvider.notifier).state = lang == 'en' ? 'ur' : 'en';
+            if (v == 'profile') {
+              context.push('/profile');
+            } else if (v == 'lang') {
+              await setLanguage(ref, lang == 'en' ? 'ur' : 'en');
             } else if (v == 'aware') {
               context.push('/awareness');
             } else if (v == 'logout') {
               ref.read(shellTabProvider.notifier).state = 0;
-              await ref.read(repoProvider).signOut();
+              await runAction(context, () => ref.read(repoProvider).signOut());
             }
           },
           itemBuilder: (_) => [
+            PopupMenuItem(value: 'profile', child: Text(ref.t('My profile'))),
             PopupMenuItem(value: 'lang', child: Text(lang == 'en' ? 'اردو' : 'English')),
             PopupMenuItem(value: 'aware', child: Text(ref.t('Awareness & Advocacy'))),
             PopupMenuItem(value: 'logout', child: Text(ref.t('Logout'))),

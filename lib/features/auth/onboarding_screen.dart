@@ -45,9 +45,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               onPageChanged: (i) => setState(() => _index = i),
               itemBuilder: (_, i) {
                 final s = _slides[i];
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                return Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Container(
                       width: 190,
                       height: 190,
@@ -57,15 +58,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     const SizedBox(height: 40),
                     Text.rich(
                       TextSpan(children: [
-                        TextSpan(text: '${s.$2} '),
-                        TextSpan(text: s.$3, style: const TextStyle(color: AppColors.orange)),
+                        TextSpan(text: '${s.$2.tr} '),
+                        TextSpan(text: s.$3.tr, style: const TextStyle(color: AppColors.orange)),
                       ]),
                       style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 14),
-                    Text(s.$4, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textGrey, height: 1.5)),
+                    Text(s.$4.tr, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textGrey, height: 1.5)),
                   ]),
+                  ),
                 );
               },
             ),

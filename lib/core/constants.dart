@@ -5,10 +5,33 @@ class AppConfig {
   static const supabaseUrl = 'https://ufuslqeiqsxdrclomswl.supabase.co';
   static const supabaseAnonKey = 'sb_publishable_4dHcd5a6eYScqTHnH5h1Gg_UcK1OdxY';
 
+  /// Google Maps / Geocoding / Routes key: --dart-define=MAPS_API_KEY=...
+  static const mapsKey = String.fromEnvironment('MAPS_API_KEY');
+
+  /// Deep link used by the password reset email on Android and iOS.
+  static const mobileResetRedirect = 'reserveapp://reset-callback';
+
   /// Donor has this many seconds to answer a request (video: 2 minute timer)
+  /// In-app calls. STUN is free; a TURN server is needed on strict networks:
+  /// --dart-define=TURN_URL=turn:host:3478 TURN_USER=.. TURN_PASS=..
+  static const turnUrl = String.fromEnvironment('TURN_URL');
+  static const turnUser = String.fromEnvironment('TURN_USER');
+  static const turnPass = String.fromEnvironment('TURN_PASS');
+  static List<Map<String, String>> get iceServers => [
+        {'urls': 'stun:stun.l.google.com:19302'},
+        if (turnUrl.isNotEmpty) {'urls': turnUrl, 'username': turnUser, 'credential': turnPass},
+      ];
+
   static const requestTimeoutSeconds = 120;
 
-  /// Default map centre (Wah Cantt, Pakistan)
+  /// Receivers see and request food only inside this radius (also enforced in the database).
+  static const maxPickupKm = 10.0;
+
+  static const maxCookedAgeHours = 24;
+  static const locationPushSeconds = 7;
+  static const fallbackSpeedKmh = 25.0;
+
+  /// Map view centre before anything is chosen (Wah Cantt). Never saved as a location.
   static const defaultLat = 33.7715;
   static const defaultLng = 72.7511;
 }
@@ -34,4 +57,6 @@ const reportReasons = [
   'Spam or misleading content',
   'Inappropriate or offensive content',
   'Violation of community guidelines',
+  'Safety concern',
+  'Other',
 ];

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants.dart';
 import '../../core/l10n.dart';
+import '../../core/responsive.dart';
 import '../../core/widgets.dart';
 import '../../data/providers.dart';
 
@@ -30,31 +31,24 @@ class AdminHome extends ConsumerWidget {
         ref.t('Admin Panel'),
         actions: [
           TextButton(
-            onPressed: () => ref.read(langProvider.notifier).state = lang == 'en' ? 'ur' : 'en',
+            onPressed: () => setLanguage(ref, lang == 'en' ? 'ur' : 'en'),
             child: Text(lang == 'en' ? 'اردو' : 'English', style: const TextStyle(color: Colors.white)),
           ),
-          IconButton(icon: const Icon(Icons.logout), onPressed: () => ref.read(repoProvider).signOut()),
+          IconButton(tooltip: ref.t('My profile'), icon: const Icon(Icons.person_outline), onPressed: () => context.push('/profile')),
+          IconButton(tooltip: ref.t('Logout'), icon: const Icon(Icons.logout), onPressed: () => ref.read(repoProvider).signOut()),
         ],
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Text('${ref.t('Hello')} ${me?.fullName ?? 'Admin'},', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
-        const Text('Manage users, monitor donations and moderate content.', style: TextStyle(color: AppColors.textGrey)),
+        Text('Manage users, monitor donations and moderate content.'.tr, style: TextStyle(color: AppColors.textGrey)),
         const SizedBox(height: 16),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 0,
-          childAspectRatio: 1.05,
-          children: [
-            tile(Icons.people_alt_outlined, ref.t('User Management'), '/admin/users'),
-            tile(Icons.insights_outlined, ref.t('Reports & Analytics'), '/admin/reports'),
-            tile(Icons.flag_outlined, ref.t('Red Flags & Reports'), '/admin/red-flags'),
-            tile(Icons.lightbulb_outline, ref.t('Awareness Posts'), '/admin/awareness'),
-          ],
-        ),
+        CardGrid(children: [
+          tile(Icons.people_alt_outlined, ref.t('User Management'), '/admin/users'),
+          tile(Icons.insights_outlined, ref.t('Reports & Analytics'), '/admin/reports'),
+          tile(Icons.flag_outlined, ref.t('Red Flags & Reports'), '/admin/red-flags'),
+          tile(Icons.lightbulb_outline, ref.t('Awareness Posts'), '/admin/awareness'),
+        ]),
       ]),
     );
   }

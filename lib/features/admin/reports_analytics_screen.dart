@@ -17,10 +17,12 @@ class ReportsAnalyticsScreen extends ConsumerWidget {
           child: Row(children: [
             CircleAvatar(backgroundColor: c.withOpacity(.15), child: Icon(icon, color: c)),
             const SizedBox(width: 10),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('$v', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c)),
-              Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textGrey)),
-            ]),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('$v', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c)),
+                Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textGrey)),
+              ]),
+            ),
           ]),
         ),
       );
@@ -28,8 +30,10 @@ class ReportsAnalyticsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final foods = ref.watch(allFoodsProvider);
-    return Scaffold(
-      appBar: orangeAppBar(ref.t('Reports & Analytics')),
+    return AppPage(
+      title: ref.t('Reports & Analytics'),
+      orange: true,
+      maxWidth: 800,
       body: foods.body((all) {
         final total = all.length;
         final completed = all.where((f) => f.effectiveStatus == 'received').length;
@@ -38,16 +42,16 @@ class ReportsAnalyticsScreen extends ConsumerWidget {
         final rate = total == 0 ? 0.0 : completed / total;
 
         return ListView(padding: const EdgeInsets.all(12), children: [
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: SectionTitle('Food Donation Stats')),
+          Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: SectionTitle('Food Donation Stats'.tr)),
           Row(children: [
-            _stat(Icons.inventory_2_outlined, total, 'Total Donations', AppColors.orange),
-            _stat(Icons.check_circle_outline, completed, 'Completed', AppColors.green),
+            _stat(Icons.inventory_2_outlined, total, 'Total Donations'.tr, AppColors.orange),
+            _stat(Icons.check_circle_outline, completed, 'Completed'.tr, AppColors.green),
           ]),
           Row(children: [
-            _stat(Icons.hourglass_empty, pending, 'Pending', AppColors.orange),
-            _stat(Icons.local_shipping_outlined, inProgress, 'In Progress', AppColors.purple),
+            _stat(Icons.hourglass_empty, pending, 'Pending'.tr, AppColors.orange),
+            _stat(Icons.local_shipping_outlined, inProgress, 'In Progress'.tr, AppColors.purple),
           ]),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: SectionTitle('Status Guide')),
+          Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: SectionTitle('Status Guide'.tr)),
           AppCard(
             child: Wrap(spacing: 8, runSpacing: 8, children: const [
               StatusChip('pending'),
@@ -57,12 +61,11 @@ class ReportsAnalyticsScreen extends ConsumerWidget {
               StatusChip('expired'),
             ]),
           ),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: SectionTitle('Completion Rate')),
+          Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: SectionTitle('Completion Rate'.tr)),
           AppCard(
             child: Column(children: [
               Row(children: [
-                const Text('Completed donations'),
-                const Spacer(),
+                Expanded(child: Text('Completed donations'.tr)),
                 Text('${(rate * 100).toStringAsFixed(1)}%', style: const TextStyle(color: AppColors.orange, fontWeight: FontWeight.w800)),
               ]),
               const SizedBox(height: 8),
@@ -71,10 +74,10 @@ class ReportsAnalyticsScreen extends ConsumerWidget {
                 child: LinearProgressIndicator(value: rate, minHeight: 10, color: AppColors.orange, backgroundColor: AppColors.orange.withOpacity(.2)),
               ),
               const SizedBox(height: 6),
-              Align(alignment: AlignmentDirectional.centerStart, child: Text('$completed of $total completed • $pending pending', style: const TextStyle(fontSize: 11, color: AppColors.textGrey))),
+              Align(alignment: AlignmentDirectional.centerStart, child: Text('{done} of {total} completed • {pending} pending'.trf({'done': completed, 'total': total, 'pending': pending}), style: const TextStyle(fontSize: 11, color: AppColors.textGrey))),
             ]),
           ),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: SectionTitle('All Donations Detail', trailing: Text('$total total', style: const TextStyle(color: AppColors.textGrey)))),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: SectionTitle('All Donations Detail'.tr, trailing: Text('{n} total'.trf({'n': total}), style: const TextStyle(color: AppColors.textGrey)))),
           for (final f in all) _DetailCard(f),
         ]);
       }),
@@ -91,7 +94,7 @@ class _DetailCard extends StatelessWidget {
         child: Row(children: [
           Icon(i, size: 15, color: AppColors.orange),
           const SizedBox(width: 6),
-          Text('$label: ', style: const TextStyle(color: AppColors.textGrey, fontSize: 12)),
+          Flexible(child: Text('$label: ', style: const TextStyle(color: AppColors.textGrey, fontSize: 12))),
           Expanded(child: Text(v, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
         ]),
       );
@@ -105,13 +108,13 @@ class _DetailCard extends StatelessWidget {
           StatusChip(f.effectiveStatus),
         ]),
         const SizedBox(height: 6),
-        _row(Icons.person_outline, 'Donor', f.donorName),
-        _row(Icons.person_pin_circle_outlined, 'Receiver', f.receiverName ?? '—'),
-        _row(Icons.inventory_2_outlined, 'Quantity', '${f.quantity} packs'),
-        _row(Icons.restaurant_menu, 'Meal Type', f.mealType),
-        _row(Icons.access_time, 'Cooked', fmtTime(f.cookedTime)),
-        _row(Icons.timer_off_outlined, 'Expires', fmtTime(f.expiryTime)),
-        _row(Icons.event_note, 'Posted', fmtDateTime(f.createdAt)),
+        _row(Icons.person_outline, 'Donor'.tr, f.donorName),
+        _row(Icons.person_pin_circle_outlined, 'Receiver'.tr, f.receiverName ?? '—'),
+        _row(Icons.inventory_2_outlined, 'Quantity'.tr, '{n} packs'.trf({'n': f.quantity})),
+        _row(Icons.restaurant_menu, 'Meal type'.tr, f.mealType.tr),
+        _row(Icons.access_time, 'Cooked Time'.tr, fmtDateTime(f.cookedTime)),
+        _row(Icons.timer_off_outlined, 'Expiry Time'.tr, fmtDateTime(f.expiryTime)),
+        _row(Icons.event_note, 'Posted'.tr, fmtDateTime(f.createdAt)),
       ]),
     );
   }

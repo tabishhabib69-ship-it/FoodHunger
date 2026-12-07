@@ -1,83 +1,60 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'l10n_ur.dart';
 
 /// Current UI language: 'en' or 'ur' (Urdu, RTL).
-final langProvider = StateProvider<String>((ref) => 'en');
+String currentLang = 'en';
 
-/// Usage inside any ConsumerWidget:  Text(ref.t('Home'))
-/// The English text itself is the key; if no Urdu translation exists the
-/// English text is shown.
+const _prefKey = 'lang';
+
+final langProvider = StateProvider<String>((ref) => currentLang);
+
+/// Call before runApp so the first frame is already in the saved language.
+Future<void> loadLanguage() async {
+  currentLang = (await SharedPreferences.getInstance()).getString(_prefKey) == 'ur' ? 'ur' : 'en';
+}
+
+Future<void> setLanguage(WidgetRef ref, String lang) async {
+  currentLang = lang;
+  ref.read(langProvider.notifier).state = lang;
+  await (await SharedPreferences.getInstance()).setString(_prefKey, lang);
+}
+
+/// The English text itself is the key; a missing Urdu entry shows English.
 extension TrX on WidgetRef {
   String t(String key) => Strings.of(watch(langProvider), key);
 }
 
-class Strings {
-  static String of(String lang, String key) => lang == 'ur' ? (_ur[key] ?? key) : key;
+extension TrString on String {
+  String get tr => Strings.of(currentLang, this);
 
-  static const Map<String, String> _ur = {
-    'Home': 'ہوم',
-    'Donate': 'عطیہ',
-    'Receive': 'وصول کریں',
-    'Hungerspot': 'بھوک مرکز',
-    'Community': 'کمیونٹی',
-    'Hello': 'السلام علیکم',
-    'Login': 'لاگ ان',
-    'Register': 'رجسٹر',
-    'Register Now': 'ابھی رجسٹر کریں',
-    'Email': 'ای میل',
-    'Password': 'پاس ورڈ',
-    'Remember Me': 'مجھے یاد رکھیں',
-    'Forgot Password?': 'پاس ورڈ بھول گئے؟',
-    'Logout': 'لاگ آؤٹ',
-    'Skip': 'چھوڑیں',
-    'Next': 'آگے',
-    'Get Started': 'شروع کریں',
-    'Post Food': 'کھانا پوسٹ کریں',
-    'Save Food Donation': 'عطیہ محفوظ کریں',
-    'My Donations': 'میرے عطیات',
-    'Expired Food': 'زائد المیعاد کھانا',
-    'Incoming Requests': 'آنے والی درخواستیں',
-    'Active Donations': 'فعال عطیات',
-    'Live Events': 'لائیو ایونٹس',
-    'Request food': 'کھانا طلب کریں',
-    'Confirm Request': 'درخواست کی تصدیق کریں',
-    'Confirm spot': 'جگہ کی تصدیق کریں',
-    'Mark as received': 'موصول ہو گیا',
-    'Feedback': 'رائے',
-    'Submit testimonial': 'رائے جمع کریں',
-    'Notifications': 'اطلاعات',
-    'Explore': 'ایکسپلور',
-    'Groups': 'گروپس',
-    'Events': 'ایونٹس',
-    'New Group': 'نیا گروپ',
-    'My Groups': 'میرے گروپس',
-    'Open Chat': 'چیٹ کھولیں',
-    'My Community Events': 'میرے کمیونٹی ایونٹس',
-    'My Events': 'میرے ایونٹس',
-    'Upcoming': 'آنے والے',
-    'Past Events': 'گزشتہ ایونٹس',
-    'Leave Event': 'ایونٹ چھوڑیں',
-    'Registered': 'رجسٹرڈ',
-    'Expired': 'میعاد ختم',
-    'Joined': 'شامل',
-    'Awareness & Advocacy': 'آگاہی اور وکالت',
-    'Tracking Receiver': 'وصول کنندہ کی ٹریکنگ',
-    'Live Food Tracking': 'لائیو ٹریکنگ',
-    'Waiting for donor to accept your request': 'عطیہ دہندہ کی منظوری کا انتظار',
-    'Your request has been accepted!': 'آپ کی درخواست قبول ہو گئی!',
-    'Food has been received!': 'کھانا موصول ہو گیا!',
-    'No requests yet': 'ابھی کوئی درخواست نہیں',
-    'Admin Panel': 'ایڈمن پینل',
-    'User Management': 'صارفین کا انتظام',
-    'Reports & Analytics': 'رپورٹس اور تجزیہ',
-    'Red Flags & Reports': 'شکایات اور رپورٹس',
-    'Awareness Posts': 'آگاہی پوسٹس',
-    'Block': 'بلاک',
-    'Unblock': 'ان بلاک',
-    'Search': 'تلاش',
-    'Cancel': 'منسوخ',
-    'Save': 'محفوظ کریں',
-    'Add': 'شامل کریں',
-    'Accept': 'قبول کریں',
-    'Decline': 'مسترد کریں',
-  };
+  /// Placeholders are written as {name}.
+  String trf(Map<String, Object> args) {
+    var out = tr;
+    args.forEach((k, v) => out = out.replaceAll('{$k}', '$v'));
+    return out;
+  }
+}
+
+class Strings {
+  static String of(String lang, String key) => lang == 'ur' ? (urdu[key] ?? key) : key;
+}
+
+/// Notification text is written by the database in English. Fixed sentences are
+/// looked up directly; sentences with names in them are matched by pattern.
+String trNotification(String text) {
+  if (currentLang != 'ur') return text;
+  final exact = urdu[text];
+  if (exact != null) return exact;
+  for (final p in urduPatterns.entries) {
+    final m = RegExp('^${p.key}\$', dotAll: true).firstMatch(text);
+    if (m == null) continue;
+    var out = p.value;
+    for (var i = 1; i <= m.groupCount; i++) {
+      out = out.replaceAll('{$i}', m.group(i) ?? '');
+    }
+    return out;
+  }
+  return text;
 }

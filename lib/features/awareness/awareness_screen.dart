@@ -54,8 +54,10 @@ class _AwarenessScreenState extends ConsumerState<AwarenessScreen> {
       return (p.audience == 'Donors' && me.isDonor) || (p.audience == 'Receivers' && me.isReceiver);
     }
 
-    return Scaffold(
-      appBar: orangeAppBar(ref.t('Awareness & Advocacy')),
+    return AppPage(
+      title: ref.t('Awareness & Advocacy'),
+      orange: true,
+      maxWidth: 800,
       body: Column(children: [
         SizedBox(
           height: 56,
@@ -67,7 +69,7 @@ class _AwarenessScreenState extends ConsumerState<AwarenessScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: ChoiceChip(
-                    label: Text(c == 'All' ? 'All' : (c == 'Success Story' ? 'Success Stories' : '${c}s')),
+                    label: Text((c == 'All' ? 'All' : (c == 'Success Story' ? 'Success Stories' : '${c}s')).tr),
                     selected: _filter == c,
                     selectedColor: AppColors.orange,
                     labelStyle: TextStyle(color: _filter == c ? Colors.white : AppColors.textDark),
@@ -81,7 +83,7 @@ class _AwarenessScreenState extends ConsumerState<AwarenessScreen> {
         Expanded(
           child: posts.body((all) {
             final list = all.where(visible).where((p) => _filter == 'All' || p.category == _filter).toList();
-            if (list.isEmpty) return const EmptyState('Nothing here yet', icon: Icons.lightbulb_outline);
+            if (list.isEmpty) return EmptyState('Nothing here yet'.tr, icon: Icons.lightbulb_outline);
             return ListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               itemCount: list.length,
@@ -111,7 +113,7 @@ class AwarenessCard extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(awarenessIcon(p.category), size: 13, color: c),
               const SizedBox(width: 4),
-              Text(p.category, style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w700)),
+              Text(p.category.tr, style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w700)),
             ]),
           ),
           const SizedBox(width: 6),
@@ -119,7 +121,7 @@ class AwarenessCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(20)),
-              child: Text(p.audience, style: const TextStyle(fontSize: 10)),
+              child: Text(p.audience.tr, style: const TextStyle(fontSize: 10)),
             ),
           const Spacer(),
           if (trailing != null) trailing!,
@@ -128,10 +130,7 @@ class AwarenessCard extends StatelessWidget {
         if (p.imageUrl != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.network(p.imageUrl!, height: 140, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
-            ),
+            child: AspectRatio(aspectRatio: 16 / 9, child: NetImage(p.imageUrl, radius: 12, icon: Icons.image_outlined)),
           ),
         Text(p.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),

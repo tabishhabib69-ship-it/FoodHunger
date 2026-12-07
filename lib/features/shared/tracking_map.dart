@@ -2,62 +2,98 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../core/constants.dart';
+import '../../core/l10n.dart';
+import 'map_guard.dart';
 
-/// Map showing the donor's spot (green) and the receiver (red).
-class TrackingMap extends StatelessWidget {
-  const TrackingMap({super.key, this.donor, this.receiver});
-  final LatLng? donor;
-  final LatLng? receiver;
+typedef Point = (double lat, double lng);
+
+/// Pickup point (green), receiver (red) and the route between them.
+class TrackingMap extends StatefulWidget {
+  const TrackingMap({super.key, this.pickup, this.receiver, this.route = const []});
+  final Point? pickup;
+  final Point? receiver;
+  final List<List<double>> route;
+
+  @override
+  State<TrackingMap> createState() => _TrackingMapState();
+}
+
+class _TrackingMapState extends State<TrackingMap> {
+  GoogleMapController? _map;
+
+  LatLng _ll(Point p) => LatLng(p.$1, p.$2);
+
+  void _fit() {
+    final map = _map;
+    final a = widget.pickup, b = widget.receiver;
+    if (map == null) return;
+    if (a != null && b != null && a != b) {
+      map.animateCamera(CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: LatLng(a.$1 < b.$1 ? a.$1 : b.$1, a.$2 < b.$2 ? a.$2 : b.$2),
+          northeast: LatLng(a.$1 > b.$1 ? a.$1 : b.$1, a.$2 > b.$2 ? a.$2 : b.$2),
+        ),
+        48,
+      ));
+    } else if ((b ?? a) != null) {
+      map.animateCamera(CameraUpdate.newLatLng(_ll((b ?? a)!)));
+    }
+  }
+
+  @override
+  void didUpdateWidget(TrackingMap old) {
+    super.didUpdateWidget(old);
+    if (old.receiver != widget.receiver || old.pickup != widget.pickup) _fit();
+  }
+
+  @override
+  void dispose() {
+    _map?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final points = [if (donor != null) donor!, if (receiver != null) receiver!];
-    LatLng centre = const LatLng(AppConfig.defaultLat, AppConfig.defaultLng);
-    if (points.length == 1) centre = points.first;
-    if (points.length == 2) {
-      centre = LatLng((points[0].latitude + points[1].latitude) / 2, (points[0].longitude + points[1].longitude) / 2);
-    }
-    final markers = <Marker>{
-      if (donor != null)
-        Marker(
-          markerId: const MarkerId('donor'),
-          position: donor!,
-          infoWindow: const InfoWindow(title: 'Hunger spot (donor)'),
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+    return MapGuard(builder: (_) {
+      final pickup = widget.pickup, receiver = widget.receiver;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: GoogleMap(
+          initialCameraPosition: CameraPosition(
+              target: _ll(pickup ?? receiver ?? (AppConfig.defaultLat, AppConfig.defaultLng)), zoom: 13),
+          onMapCreated: (c) {
+            _map = c;
+            WidgetsBinding.instance.addPostFrameCallback((_) => _fit());
+          },
+          markers: {
+            if (pickup != null)
+              Marker(
+                markerId: const MarkerId('pickup'),
+                position: _ll(pickup),
+                infoWindow: InfoWindow(title: 'Pickup point'.tr),
+                icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+              ),
+            if (receiver != null)
+              Marker(
+                markerId: const MarkerId('receiver'),
+                position: _ll(receiver),
+                infoWindow: InfoWindow(title: 'Receiver'.tr),
+                icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+              ),
+          },
+          polylines: {
+            if (widget.route.length > 1)
+              Polyline(
+                polylineId: const PolylineId('route'),
+                points: [for (final p in widget.route) LatLng(p[0], p[1])],
+                color: AppColors.blue,
+                width: 5,
+              ),
+          },
+          myLocationButtonEnabled: false,
+          mapToolbarEnabled: false,
         ),
-      if (receiver != null)
-        Marker(
-          markerId: const MarkerId('receiver'),
-          position: receiver!,
-          infoWindow: const InfoWindow(title: 'Receiver'),
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
-        ),
-    };
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: GoogleMap(
-        key: ValueKey('${centre.latitude},${centre.longitude}'),
-        initialCameraPosition: CameraPosition(target: centre, zoom: points.length == 2 ? 14 : 15),
-        markers: markers,
-        zoomControlsEnabled: true,
-        myLocationButtonEnabled: false,
-        mapToolbarEnabled: false,
-      ),
-    );
+      );
+    });
   }
-}
-
-class MapLegend extends StatelessWidget {
-  const MapLegend({super.key, required this.receiverLabel});
-  final String receiverLabel;
-  @override
-  Widget build(BuildContext context) => Row(children: [
-        const Icon(Icons.circle, size: 10, color: AppColors.green),
-        const SizedBox(width: 4),
-        const Text('Your Hunger Spot', style: TextStyle(fontSize: 12)),
-        const SizedBox(width: 16),
-        const Icon(Icons.circle, size: 10, color: AppColors.red),
-        const SizedBox(width: 4),
-        Text(receiverLabel, style: const TextStyle(fontSize: 12)),
-      ]);
 }

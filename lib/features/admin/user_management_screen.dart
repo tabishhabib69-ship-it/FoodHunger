@@ -36,7 +36,7 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
     try {
       await ref.read(repoProvider).setBlocked(p.id, !p.isBlocked);
       if (mounted) {
-        toast(context, p.isBlocked ? 'User unblocked' : 'User blocked');
+        toast(context, (p.isBlocked ? 'User unblocked' : 'User blocked').tr);
         setState(_load);
       }
     } catch (e) {
@@ -45,8 +45,8 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
   }
 
   Future<void> _toggleVerify(Profile p) async {
-    await ref.read(repoProvider).setVerified(p.id, !p.isVerified);
-    if (mounted) setState(_load);
+    final ok = await runAction(context, () => ref.read(repoProvider).setVerified(p.id, !p.isVerified));
+    if (ok && mounted) setState(_load);
   }
 
   void _stats(Profile p) {
@@ -63,15 +63,15 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(p.fullName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              Text(p.isDonor ? 'Donation stats' : 'Request stats', style: const TextStyle(color: AppColors.textGrey)),
+              Text(p.isDonor ? 'Donation stats'.tr : 'Request stats'.tr, style: const TextStyle(color: AppColors.textGrey)),
               const SizedBox(height: 16),
               if (s == null)
                 const CircularProgressIndicator(color: AppColors.orange)
               else
                 Row(children: [
-                  _stat('Total', s['total']!, AppColors.orange),
-                  _stat('Done', s['done']!, AppColors.green),
-                  _stat('Pending', s['pending']!, AppColors.purple),
+                  _stat('Total'.tr, s['total']!, AppColors.orange),
+                  _stat('Done'.tr, s['done']!, AppColors.green),
+                  _stat('Pending'.tr, s['pending']!, AppColors.purple),
                 ]),
               const SizedBox(height: 12),
             ]),
@@ -104,7 +104,7 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
           }).toList();
           if (snap.hasError) return Center(child: Text(errText(snap.error!)));
           if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: AppColors.orange));
-          if (items.isEmpty) return const EmptyState('No users found', icon: Icons.person_search);
+          if (items.isEmpty) return EmptyState('No users found'.tr, icon: Icons.person_search);
           return ListView.builder(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             itemCount: items.length,
@@ -121,11 +121,11 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
                           Flexible(child: Text(p.fullName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
                           if (p.isVerified) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.verified, size: 16, color: AppColors.blue)),
                         ]),
-                        Text(p.userType, style: const TextStyle(color: AppColors.orange, fontSize: 12)),
+                        Text(p.userType.tr, style: const TextStyle(color: AppColors.orange, fontSize: 12)),
                       ]),
                     ),
                     IconButton(
-                      tooltip: p.isVerified ? 'Remove verification' : 'Verify',
+                      tooltip: p.isVerified ? 'Remove verification'.tr : 'Verify'.tr,
                       onPressed: () => _toggleVerify(p),
                       icon: Icon(p.isVerified ? Icons.verified : Icons.verified_outlined, color: AppColors.blue),
                     ),
@@ -150,7 +150,7 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
                         style: ElevatedButton.styleFrom(backgroundColor: AppColors.orange, foregroundColor: Colors.white),
                         onPressed: () => _stats(p),
                         icon: const Icon(Icons.volunteer_activism, size: 18),
-                        label: const Text('Donations'),
+                        label: Text('Donations'.tr),
                       ),
                     ),
                   ]),
@@ -165,11 +165,12 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
           child: Scaffold(
             appBar: orangeAppBar(
               ref.t('User Management'),
+              leading: BackButton(onPressed: () => goBack(context)),
               bottom: TabBar(
                 indicatorColor: Colors.white,
                 labelColor: Colors.white,
                 unselectedLabelColor: Colors.white70,
-                tabs: [Tab(text: 'Donors (${donors.length})'), Tab(text: 'Receivers (${receivers.length})')],
+                tabs: [Tab(text: 'Donors ({n})'.trf({'n': donors.length})), Tab(text: 'Receivers ({n})'.trf({'n': receivers.length}))],
               ),
             ),
             body: Column(children: [
@@ -178,7 +179,7 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
                 child: TextField(
                   controller: _search,
                   onChanged: (v) => setState(() => _q = v),
-                  decoration: InputDecoration(hintText: 'Search by name, email or address…', prefixIcon: const Icon(Icons.search, color: AppColors.orange)),
+                  decoration: InputDecoration(hintText: 'Search by name, email or address…'.tr, prefixIcon: const Icon(Icons.search, color: AppColors.orange)),
                 ),
               ),
               Expanded(child: TabBarView(children: [list(donors), list(receivers)])),

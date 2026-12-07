@@ -130,6 +130,17 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 select expect(join_group('20000000-0000-0000-0000-000000000002') = 'joined', 'invited user joins private group');
 select leave_group('20000000-0000-0000-0000-000000000002');
 
+-- group admins may edit, plain members may not
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+update groups set name = 'Renamed by member' where id = '20000000-0000-0000-0000-000000000002';
+select expect((select name from groups where id = '20000000-0000-0000-0000-000000000002') = 'Local private', 'member cannot edit group');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+select set_member_role('20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a', 'admin');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+update groups set name = 'Renamed by admin', creator_id = auth.uid() where id = '20000000-0000-0000-0000-000000000002';
+select expect((select name = 'Renamed by admin' and creator_id = '00000000-0000-0000-0000-00000000000d'
+  from groups where id = '20000000-0000-0000-0000-000000000002'), 'admin edits group but owner is unchanged');
+
 -- events
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 select expect_error($q$insert into events(title,event_date,creator_id) values ('x',now()+interval '1d',auth.uid())$q$, 'row-level security');

@@ -3,43 +3,44 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../core/l10n.dart';
+import '../../core/responsive.dart';
 import '../../core/widgets.dart';
 import '../../data/providers.dart';
 import 'greeting_header.dart';
 import 'location_picker.dart';
 
-/// "Hungerspot" tab: pin your pickup / drop-off spot on the map.
+/// "Hungerspot" tab: pin your pickup / drop-off spot.
 class HungerspotTab extends ConsumerWidget {
   const HungerspotTab({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
-    return profile.body((p) {
-      return Column(children: [
-        const GreetingHeader(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(ref.t('Pin your spot in the navigation map below'),
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-          ),
-        ),
-        Expanded(
-          child: LocationPicker(
-            // rebuilt if the saved spot changes
-            key: ValueKey('${p?.lat}-${p?.lng}'),
-            initial: (p != null && p.hasSpot) ? LatLng(p.lat!, p.lng!) : null,
-            buttonLabel: ref.t('Confirm spot'),
-            onConfirm: (pos, address) async {
-              await ref.read(repoProvider).updateSpot(pos.latitude, pos.longitude, address);
-              ref.invalidate(profileProvider);
-              if (context.mounted) toast(context, 'Your Hungerspot has been saved');
-            },
-          ),
-        ),
-      ]);
-    });
+    return profile.body((p) => ContentBox(
+          maxWidth: 900,
+          child: Column(children: [
+            const GreetingHeader(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(ref.t('Pin your spot in the navigation map below'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            ),
+            Expanded(
+              child: LocationPicker(
+                // rebuilt if the saved spot changes
+                key: ValueKey('${p?.lat}-${p?.lng}'),
+                initial: (p != null && p.hasSpot) ? LatLng(p.lat!, p.lng!) : null,
+                buttonLabel: ref.t('Confirm spot'),
+                onConfirm: (pos, address) async {
+                  await ref.read(repoProvider).updateSpot(pos.latitude, pos.longitude, address);
+                  ref.invalidate(profileProvider);
+                  if (context.mounted) toast(context, 'Your Hungerspot has been saved'.tr);
+                },
+              ),
+            ),
+          ]),
+        ));
   }
 }

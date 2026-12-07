@@ -27,28 +27,28 @@ class AwarenessManageScreen extends ConsumerWidget {
       context: context,
       builder: (dctx) => StatefulBuilder(
         builder: (dctx, setS) => AlertDialog(
-          title: Text(existing == null ? 'Add Awareness Post' : 'Edit Post'),
+          title: Text((existing == null ? 'Add Awareness Post' : 'Edit post').tr),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              TextField(controller: title, decoration: const InputDecoration(labelText: 'Title *', hintText: 'Enter title')),
+              TextField(controller: title, decoration: InputDecoration(labelText: 'Title *'.tr, hintText: 'Enter title'.tr)),
               const SizedBox(height: 10),
-              TextField(controller: content, maxLines: 4, decoration: const InputDecoration(labelText: 'Content *', hintText: 'Enter content')),
+              TextField(controller: content, maxLines: 4, decoration: InputDecoration(labelText: 'Content *'.tr, hintText: 'Enter content'.tr)),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                value: category,
-                decoration: const InputDecoration(labelText: 'Category'),
-                items: awarenessCategories.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                initialValue: category,
+                decoration: InputDecoration(labelText: 'Category'.tr),
+                items: awarenessCategories.map((e) => DropdownMenuItem(value: e, child: Text(e.tr))).toList(),
                 onChanged: (v) => setS(() => category = v ?? category),
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                value: audience,
-                decoration: const InputDecoration(labelText: 'Audience'),
-                items: awarenessAudiences.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                initialValue: audience,
+                decoration: InputDecoration(labelText: 'Audience'.tr),
+                items: awarenessAudiences.map((e) => DropdownMenuItem(value: e, child: Text(e.tr))).toList(),
                 onChanged: (v) => setS(() => audience = v ?? audience),
               ),
               const SizedBox(height: 10),
-              const Text('Image (optional)', style: TextStyle(fontSize: 12, color: AppColors.textGrey)),
+              Text('Image (optional)'.tr, style: TextStyle(fontSize: 12, color: AppColors.textGrey)),
               if (image != null) Padding(padding: const EdgeInsets.only(top: 6), child: Image.memory(image!, height: 90)),
               TextButton.icon(
                 onPressed: () async {
@@ -59,7 +59,7 @@ class AwarenessManageScreen extends ConsumerWidget {
                   }
                 },
                 icon: const Icon(Icons.image_outlined),
-                label: const Text('Pick image'),
+                label: Text('Pick image'.tr),
               ),
             ]),
           ),
@@ -71,7 +71,7 @@ class AwarenessManageScreen extends ConsumerWidget {
                   ? null
                   : () async {
                       if (title.text.trim().isEmpty || content.text.trim().isEmpty) {
-                        toast(dctx, 'Title and content are required', error: true);
+                        toast(dctx, 'Title and content are required'.tr, error: true);
                         return;
                       }
                       setS(() => busy = true);
@@ -88,7 +88,7 @@ class AwarenessManageScreen extends ConsumerWidget {
                           imageUrl: url,
                         );
                         if (dctx.mounted) Navigator.pop(dctx);
-                        if (context.mounted) toast(context, existing == null ? 'Post added successfully' : 'Post updated');
+                        if (context.mounted) toast(context, (existing == null ? 'Post added successfully' : 'Post updated').tr);
                       } catch (e) {
                         setS(() => busy = false);
                         if (dctx.mounted) toast(dctx, errText(e), error: true);
@@ -108,7 +108,9 @@ class AwarenessManageScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final posts = ref.watch(awarenessProvider);
     return Scaffold(
-      appBar: orangeAppBar(ref.t('Awareness Posts'), actions: [IconButton(icon: const Icon(Icons.add), onPressed: () => _edit(context, ref))]),
+      appBar: orangeAppBar(ref.t('Awareness Posts'),
+          leading: BackButton(onPressed: () => goBack(context)),
+          actions: [IconButton(icon: const Icon(Icons.add), onPressed: () => _edit(context, ref))]),
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.orange,
         foregroundColor: Colors.white,
@@ -116,7 +118,7 @@ class AwarenessManageScreen extends ConsumerWidget {
         child: const Icon(Icons.add),
       ),
       body: posts.body((list) {
-        if (list.isEmpty) return const EmptyState('No awareness posts yet.\nTap + to add one.', icon: Icons.lightbulb_outline);
+        if (list.isEmpty) return EmptyState('No awareness posts yet.\nTap + to add one.'.tr, icon: Icons.lightbulb_outline);
         return ListView.builder(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
           itemCount: list.length,
@@ -137,10 +139,10 @@ class AwarenessManageScreen extends ConsumerWidget {
                     final ok = await showDialog<bool>(
                       context: context,
                       builder: (d) => AlertDialog(
-                        title: const Text('Delete post?'),
+                        title: Text('Delete post?'.tr),
                         actions: [
                           TextButton(onPressed: () => Navigator.pop(d, false), child: Text(ref.t('Cancel'))),
-                          TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Delete', style: TextStyle(color: AppColors.red))),
+                          TextButton(onPressed: () => Navigator.pop(d, true), child: Text('Delete'.tr, style: TextStyle(color: AppColors.red))),
                         ],
                       ),
                     );

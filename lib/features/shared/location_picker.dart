@@ -1,23 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:geocoding/geocoding.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../core/constants.dart';
+import '../../core/geo.dart';
+import '../../core/l10n.dart';
 import '../../core/widgets.dart';
+import '../../data/geocoding_service.dart';
+import '../../data/location_service.dart';
+import 'map_guard.dart';
 
-/// Map where the user searches / taps / uses GPS to pin a spot, then confirms.
+/// Search / tap / GPS to pin a spot. The confirm button stays disabled until
+/// the user has really chosen one; the default map centre is never saved.
 class LocationPicker extends StatefulWidget {
-  const LocationPicker({
-    super.key,
-    required this.onConfirm,
-    this.initial,
-    this.buttonLabel = 'Confirm spot',
-    this.confirmedText,
-  });
+  const LocationPicker({super.key, required this.onConfirm, this.initial, this.buttonLabel, this.confirmedText, this.geocoding});
   final LatLng? initial;
-  final String buttonLabel;
+  final String? buttonLabel;
   final String? confirmedText;
+  final GeocodingService? geocoding;
   final Future<void> Function(LatLng pos, String address) onConfirm;
 
   @override
@@ -25,19 +24,22 @@ class LocationPicker extends StatefulWidget {
 }
 
 class _LocationPickerState extends State<LocationPicker> {
+  late final _geo = widget.geocoding ?? GeocodingService();
   GoogleMapController? _map;
   final _search = TextEditingController();
-  late LatLng _pos;
+  LatLng? _pin;
   String _address = '';
-  bool _saving = false;
+  bool _busy = false;
   bool _confirmed = false;
 
   @override
   void initState() {
     super.initState();
-    _confirmed = widget.initial != null;
-    _pos = widget.initial ?? const LatLng(AppConfig.defaultLat, AppConfig.defaultLng);
-    if (widget.initial == null) _locate(silent: true);
+    final i = widget.initial;
+    if (i != null && isRealPoint(i.latitude, i.longitude)) {
+      _pin = i;
+      _confirmed = true;
+    }
   }
 
   @override
@@ -47,113 +49,117 @@ class _LocationPickerState extends State<LocationPicker> {
     super.dispose();
   }
 
-  Future<void> _locate({bool silent = false}) async {
-    try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        if (!silent && mounted) toast(context, 'Please turn on location services', error: true);
-        return;
-      }
-      var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
-      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-        if (!silent && mounted) toast(context, 'Location permission denied', error: true);
-        return;
-      }
-      final p = await Geolocator.getCurrentPosition();
-      await _setPos(LatLng(p.latitude, p.longitude));
-    } catch (e) {
-      if (!silent && mounted) toast(context, errText(e), error: true);
-    }
-  }
-
-  Future<void> _setPos(LatLng pos) async {
+  Future<void> _setPin(LatLng pos) async {
+    if (!mounted) return;
     setState(() {
-      _pos = pos;
+      _pin = pos;
+      _address = '';
       _confirmed = false;
     });
     _map?.animateCamera(CameraUpdate.newLatLngZoom(pos, 16));
-    try {
-      final pm = await placemarkFromCoordinates(pos.latitude, pos.longitude);
-      if (pm.isNotEmpty && mounted) {
-        final m = pm.first;
-        setState(() => _address =
-            [m.street, m.subLocality, m.locality].where((e) => e != null && e.isNotEmpty).join(', '));
-      }
-    } catch (_) {
-      // reverse geocoding is optional
-    }
+    final a = await _geo.reverse(pos.latitude, pos.longitude);
+    if (mounted && _pin == pos) setState(() => _address = a);
   }
+
+  Future<void> _gps() => runAction(context, () async {
+        final p = await currentPosition();
+        await _setPin(LatLng(p.latitude, p.longitude));
+      });
 
   Future<void> _doSearch() async {
     final q = _search.text.trim();
     if (q.isEmpty) return;
-    try {
-      final res = await locationFromAddress(q);
-      if (res.isEmpty) throw Exception('Location not found');
-      await _setPos(LatLng(res.first.latitude, res.first.longitude));
-    } catch (e) {
-      if (mounted) toast(context, 'Could not find "$q"', error: true);
-    }
+    await runAction(context, () async {
+      final r = await _geo.search(q);
+      if (r == null) throw Exception('Location not found');
+      await _setPin(LatLng(r.lat, r.lng));
+    });
   }
 
   Future<void> _confirm() async {
-    setState(() => _saving = true);
-    try {
-      final addr = _address.isNotEmpty ? _address : '${_pos.latitude.toStringAsFixed(5)}, ${_pos.longitude.toStringAsFixed(5)}';
-      await widget.onConfirm(_pos, addr);
-      if (mounted) setState(() => _confirmed = true);
-    } catch (e) {
-      if (mounted) toast(context, errText(e), error: true);
-    } finally {
-      if (mounted) setState(() => _saving = false);
+    final pin = _pin!;
+    setState(() => _busy = true);
+    final ok = await runAction(
+        context,
+        () => widget.onConfirm(
+            pin, _address.isNotEmpty ? _address : '${pin.latitude.toStringAsFixed(5)}, ${pin.longitude.toStringAsFixed(5)}'));
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _confirmed = ok;
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final pin = _pin;
+    final status = _confirmed
+        ? (widget.confirmedText ?? 'Your spot has been confirmed'.tr)
+        : pin == null
+            ? 'Tap the map, search, or use your location to pin a spot'.tr
+            : (_address.isNotEmpty ? _address : '${pin.latitude.toStringAsFixed(5)}, ${pin.longitude.toStringAsFixed(5)}');
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
         child: Row(children: [
-          Expanded(child: VoiceTextField(controller: _search, label: 'Search location (e.g. Rawalpindi)', onSubmitted: (_) => _doSearch())),
-          const SizedBox(width: 6),
-          IconButton.filled(
-            style: IconButton.styleFrom(backgroundColor: AppColors.orange),
-            onPressed: _doSearch,
-            icon: const Icon(Icons.search),
-          ),
-          IconButton(onPressed: () => _locate(), icon: const Icon(Icons.my_location, color: AppColors.orange)),
+          Expanded(child: VoiceTextField(controller: _search, label: 'Search location'.tr, onSubmitted: (_) => _doSearch())),
+          IconButton(tooltip: 'Search'.tr, onPressed: _doSearch, icon: const Icon(Icons.search, color: AppColors.orange)),
+          IconButton(tooltip: 'My location'.tr, onPressed: _gps, icon: const Icon(Icons.my_location, color: AppColors.orange)),
         ]),
       ),
       Expanded(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: GoogleMap(
-              initialCameraPosition: CameraPosition(target: _pos, zoom: 15),
-              onMapCreated: (c) => _map = c,
-              markers: {Marker(markerId: const MarkerId('spot'), position: _pos)},
-              onTap: _setPos,
-              zoomControlsEnabled: true,
-              myLocationButtonEnabled: false,
-              mapToolbarEnabled: false,
+          child: MapGuard(
+            message: 'Map is not available. Use the location button to pin where you are.'.tr,
+            builder: (_) => ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: GoogleMap(
+                initialCameraPosition: CameraPosition(
+                    target: pin ?? const LatLng(AppConfig.defaultLat, AppConfig.defaultLng), zoom: pin == null ? 11 : 15),
+                onMapCreated: (c) => _map = c,
+                markers: {if (pin != null) Marker(markerId: const MarkerId('spot'), position: pin)},
+                onTap: _setPin,
+                myLocationButtonEnabled: false,
+                mapToolbarEnabled: false,
+              ),
             ),
           ),
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Column(children: [
-          Text(
-            _confirmed ? (widget.confirmedText ?? '• Your spot has been confirmed •') : (_address.isEmpty ? 'Tap the map to pin your spot' : _address),
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textGrey, fontSize: 12),
-          ),
+          Text(status, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textGrey, fontSize: 12)),
           const SizedBox(height: 8),
-          PrimaryButton(label: widget.buttonLabel, loading: _saving, onPressed: _confirm),
+          PrimaryButton(label: widget.buttonLabel ?? 'Confirm spot'.tr, loading: _busy, onPressed: pin == null ? null : _confirm),
         ]),
       ),
     ]);
   }
+}
+
+/// Full-screen picker used for group areas and event venues.
+Future<({double lat, double lng, String address})?> pickLocation(BuildContext context, {double? lat, double? lng}) =>
+    Navigator.of(context).push<({double lat, double lng, String address})>(MaterialPageRoute(
+      builder: (ctx) => AppPageLocation(lat: lat, lng: lng),
+    ));
+
+class AppPageLocation extends StatelessWidget {
+  const AppPageLocation({super.key, this.lat, this.lng});
+  final double? lat, lng;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text('Choose on map'.tr)),
+        body: SafeArea(
+          child: LocationPicker(
+            initial: lat == null || lng == null ? null : LatLng(lat!, lng!),
+            buttonLabel: 'Use this spot'.tr,
+            confirmedText: ' ',
+            onConfirm: (pos, address) async =>
+                Navigator.of(context).pop((lat: pos.latitude, lng: pos.longitude, address: address)),
+          ),
+        ),
+      );
 }

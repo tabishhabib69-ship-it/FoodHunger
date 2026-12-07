@@ -61,22 +61,23 @@ class _RedFlagsScreenState extends ConsumerState<RedFlagsScreen> {
           child: Scaffold(
             appBar: orangeAppBar(
               ref.t('Red Flags & Reports'),
+              leading: BackButton(onPressed: () => goBack(context)),
               bottom: TabBar(
                 isScrollable: true,
                 indicatorColor: Colors.white,
                 labelColor: Colors.white,
                 unselectedLabelColor: Colors.white70,
                 tabs: [
-                  Tab(text: 'Reported (${reports.length})'),
-                  Tab(text: 'Blocked (${blocked.length})'),
-                  Tab(text: 'Deleted Log (${log.length})'),
+                  Tab(text: 'Reported ({n})'.trf({'n': reports.length})),
+                  Tab(text: 'Blocked ({n})'.trf({'n': blocked.length})),
+                  Tab(text: 'Deleted Log ({n})'.trf({'n': log.length})),
                 ],
               ),
             ),
             body: TabBarView(children: [
               // ---- reported ----
               body(() {
-                if (reports.isEmpty) return const EmptyState('No open reports', icon: Icons.flag_outlined);
+                if (reports.isEmpty) return EmptyState('No open reports'.tr, icon: Icons.flag_outlined);
                 return ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: reports.length,
@@ -88,28 +89,29 @@ class _RedFlagsScreenState extends ConsumerState<RedFlagsScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(color: AppColors.red.withOpacity(.12), borderRadius: BorderRadius.circular(10)),
-                            child: Text(r.targetType.toUpperCase(), style: const TextStyle(color: AppColors.red, fontSize: 10, fontWeight: FontWeight.w800)),
+                            child: Text(r.targetType.tr.toUpperCase(), style: const TextStyle(color: AppColors.red, fontSize: 10, fontWeight: FontWeight.w800)),
                           ),
                           const Spacer(),
                           Text(timeAgo(r.createdAt), style: const TextStyle(color: AppColors.textGrey, fontSize: 11)),
                         ]),
                         const SizedBox(height: 8),
                         Text(r.targetTitle, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text(r.reason, style: const TextStyle(color: AppColors.textGrey, fontSize: 12)),
+                        Text(r.reason.tr, style: const TextStyle(color: AppColors.textGrey, fontSize: 12)),
+                        if ((r.note ?? '').isNotEmpty) Text(r.note!, style: const TextStyle(fontSize: 12)),
                         const SizedBox(height: 10),
                         Row(children: [
                           Expanded(
                             child: OutlinedButton(
-                              onPressed: () => _act(() => repo.dismissReport(r.id), 'Report dismissed'),
-                              child: const Text('Dismiss'),
+                              onPressed: () => _act(() => repo.dismissReport(r.id), 'Report dismissed'.tr),
+                              child: Text('Dismiss'.tr),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: ElevatedButton(
                               style: ElevatedButton.styleFrom(backgroundColor: AppColors.red, foregroundColor: Colors.white),
-                              onPressed: () => _act(() => repo.removeReported(r), 'Content removed'),
-                              child: const Text('Remove content'),
+                              onPressed: () => _act(() => repo.removeReported(r), 'Content removed'.tr),
+                              child: Text('Remove content'.tr),
                             ),
                           ),
                         ]),
@@ -120,7 +122,7 @@ class _RedFlagsScreenState extends ConsumerState<RedFlagsScreen> {
               }),
               // ---- blocked ----
               body(() {
-                if (blocked.isEmpty) return const EmptyState('No blocked users', icon: Icons.lock_open);
+                if (blocked.isEmpty) return EmptyState('No blocked users'.tr, icon: Icons.lock_open);
                 return ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: blocked.length,
@@ -136,7 +138,7 @@ class _RedFlagsScreenState extends ConsumerState<RedFlagsScreen> {
                             Text(p.email, style: const TextStyle(color: AppColors.textGrey, fontSize: 12)),
                           ]),
                         ),
-                        TextButton(onPressed: () => _act(() => repo.setBlocked(p.id, false), 'User unblocked'), child: Text(ref.t('Unblock'))),
+                        TextButton(onPressed: () => _act(() => repo.setBlocked(p.id, false), 'User unblocked'.tr), child: Text(ref.t('Unblock'))),
                       ]),
                     );
                   },
@@ -144,7 +146,7 @@ class _RedFlagsScreenState extends ConsumerState<RedFlagsScreen> {
               }),
               // ---- deleted log ----
               body(() {
-                if (log.isEmpty) return const EmptyState('Nothing has been removed yet', icon: Icons.delete_outline);
+                if (log.isEmpty) return EmptyState('Nothing has been removed yet'.tr, icon: Icons.delete_outline);
                 return ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: log.length,
@@ -154,7 +156,7 @@ class _RedFlagsScreenState extends ConsumerState<RedFlagsScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(log[i].title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                          Text(trNotification(log[i].title), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                           Text(fmtDateTime(log[i].createdAt), style: const TextStyle(color: AppColors.textGrey, fontSize: 11)),
                         ]),
                       ),
